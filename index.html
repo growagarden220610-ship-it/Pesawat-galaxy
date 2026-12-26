@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Penjaga Galaksi - Neon Arcade Shooter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: #050510;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    #gameContainer {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 600px;
+      max-height: 900px;
+      box-shadow: 0 0 40px rgba(0, 243, 255, 0.25);
+      border: 2px solid rgba(0, 243, 255, 0.3);
+      background: radial-gradient(circle at center, #0c102b 0%, #050510 100%);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      font-weight: bold;
+      text-shadow: 0 0 8px rgba(0, 243, 255, 0.8);
+    }
+
+    .hud-box {
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+
+    #lives {
+      color: #ff2a85;
+      text-shadow: 0 0 8px rgba(255, 42, 133, 0.8);
+      font-size: 20px;
+    }
+
+    #comboBox {
+      color: #ffe600;
+      text-shadow: 0 0 8px rgba(255, 230, 0, 0.8);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 5, 16, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    h1 {
+      font-size: 42px;
+      color: #00f3ff;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      text-shadow: 0 0 20px #00f3ff, 0 0 40px #0077ff;
+      margin-bottom: 10px;
+    }
+
+    p {
+      font-size: 15px;
+      color: #c0d8ff;
+      margin-bottom: 24px;
+      line-height: 1.5;
+      max-width: 360px;
+    }
+
+    .score-summary {
+      font-size: 22px;
+      color: #ffe600;
+      margin-bottom: 8px;
+      text-shadow: 0 0 10px rgba(255, 230, 0, 0.7);
+    }
+
+    button {
+      background: linear-gradient(135deg, #00f3ff, #0077ff);
+      color: #050510;
+      border: none;
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.6);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    button:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 30px rgba(0, 243, 255, 0.9);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="ui" class="hidden">
+      <div class="hud-box">
+        <div>SKOR: <span id="score">0</span></div>
+        <div id="comboBox">COMBO: x1</div>
+      </div>
+      <div class="hud-box" style="text-align: right;">
+        <div id="lives">♥♥♥</div>
+        <div style="font-size: 12px; color: #8ab4f8;">TERBAIK: <span id="highScore">0</span></div>
+      </div>
+    </div>
+
+    <!-- Layar Mulai -->
+    <div id="startScreen" class="overlay">
+      <h1>Penjaga Galaksi</h1>
+      <p>
+        Hindari & hancurkan musuh neon! Ambil <b>Power-Up</b> untuk tembakan ganda atau perisai.<br><br>
+        <b>Kontrol:</b> Panah / A-D (PC) atau Geser layar (HP). Tembakan otomatis aktif!
+      </p>
+      <button id="startBtn">Mulai Main</button>
+    </div>
+
+    <!-- Layar Game Over -->
+    <div id="gameOverScreen" class="overlay hidden">
+      <h1 style="color: #ff2a85; text-shadow: 0 0 20px #ff2a85;">Game Over</h1>
+      <div class="score-summary">Skor Kamu: <span id="finalScore">0</span></div>
+      <p>Skor Tertinggi: <span id="finalHighScore">0</span></p>
+      <button id="restartBtn">Main Lagi</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const ui = document.getElementById('ui');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('comboBox');
+    const livesEl = document.getElementById('lives');
+    const highScoreEl = document.getElementById('highScore');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalHighScoreEl = document.getElementById('finalHighScore');
+
+    // Audio retro dengan Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, type, duration, vol = 0.08) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.3, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Status game
+    let gameRunning = false;
+    let score = 0;
+    let highScore = localStorage.getItem('penjagaGalaksiHigh') || 0;
+    let lives = 3;
+    let combo = 1;
+    let comboTimer = 0;
+    let frame = 0;
+
+    let player, bullets, enemies, particles, powerUps, stars;
+    let keys = {};
+    let touchX = null;
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 65; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.8 + 0.4,
+          speed: Math.random() * 2 + 0.6
+        });
+      }
+    }
+
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      combo = 1;
+      comboTimer = 0;
+      frame = 0;
+      bullets = [];
+      enemies = [];
+      particles = [];
+      powerUps = [];
+      player = {
+        x: canvas.width / 2,
+        y: canvas.height - 70,
+        w: 36,
+        h: 40,
+        speed: 6.5,
+        tripleShot: 0,
+        shield: false,
+        invuln: 0
+      };
+      initStars();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = score;
+      comboEl.textContent = `COMBO: x${combo}`;
+      livesEl.textContent = '♥'.repeat(Math.max(0, lives));
+      highScoreEl.textContent = highScore;
+    }
+
+    function spawnExplosion(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 4 + 1.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          color,
+          size: Math.random() * 3.5 + 1.5
+        });
+      }
+    }
+
+    function spawnEnemy() {
+      const size = Math.random() * 14 + 26;
+      const hp = Math.random() < 0.25 ? 2 : 1;
+      enemies.push({
+        x: Math.random() * (canvas.width - size * 2) + size,
+        y: -size,
+        w: size,
+        h: size,
+        speed: Math.random() * 1.8 + 1.8 + Math.min(score / 800, 3),
+        hp,
+        maxHp: hp,
+        color: hp === 2 ? '#ffe600' : '#ff2a85'
+      });
+    }
+
+    function spawnPowerUp(x, y) {
+      const type = Math.random() < 0.5 ? 'triple' : 'shield';
+      powerUps.push({
+        x,
+        y,
+        r: 12,
+        speed: 2.2,
+        type
+      });
+    }
+
+    function shoot() {
+      if (player.tripleShot > 0) {
+        bullets.push({ x: player.x, y: player.y - 20, vx: 0, vy: -9 });
+        bullets.push({ x: player.x - 10, y: player.y - 12, vx: -1.6, vy: -8.5 });
+        bullets.push({ x: player.x + 10, y: player.y - 12, vx: 1.6, vy: -8.5 });
+      } else {
+        bullets.push({ x: player.x, y: player.y - 20, vx: 0, vy: -9.5 });
+      }
+      playTone(620, 'square', 0.06, 0.03);
+    }
+
+    function drawPlayer() {
+      if (player.invuln > 0 && Math.floor(frame / 5) % 2 === 0) return;
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+
+      // Perisai aktif
+      if (player.shield) {
+        ctx.strokeStyle = '#00ffaa';
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#00ffaa';
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Badan pesawat neon
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = '#00f3ff';
+      ctx.fillStyle = '#00f3ff';
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(18, 18);
+      ctx.lineTo(0, 8);
+      ctx.lineTo(-18, 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Kokpit
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(6, 6);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function update() {
+      if (!gameRunning) return;
+      frame++;
+
+      // Bintang bergerak
+      stars.forEach(s => {
+        s.y += s.speed;
+        if (s.y > canvas.height) {
+          s.y = 0;
+          s.x = Math.random() * canvas.width;
+        }
+      });
+
+      // Gerakan pemain
+      if (keys['ArrowLeft'] || keys['a'] || keys['A']) player.x -= player.speed;
+      if (keys['ArrowRight'] || keys['d'] || keys['D']) player.x += player.speed;
+      if (touchX !== null) {
+        player.x += (touchX - player.x) * 0.25;
+      }
+      player.x = Math.max(24, Math.min(canvas.width - 24, player.x));
+
+      if (player.tripleShot > 0) player.tripleShot--;
+      if (player.invuln > 0) player.invuln--;
+
+      if (comboTimer > 0) {
+        comboTimer--;
+        if (comboTimer === 0) {
+          combo = 1;
+          updateHUD();
+        }
+      }
+
+      // Tembakan otomatis
+      if (frame % 12 === 0) shoot();
+
+      // Munculkan musuh
+      const spawnRate = Math.max(22, 55 - Math.floor(score / 150));
+      if (frame % spawnRate === 0) spawnEnemy();
+
+      // Update peluru
+      bullets.forEach((b, i) => {
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.y < -20 || b.x < -20 || b.x > canvas.width + 20) bullets.splice(i, 1);
+      });
+
+      // Update musuh & tabrakan
+      enemies.forEach((e, ei) => {
+        e.y += e.speed;
+
+        // Musuh kena peluru
+        bullets.forEach((b, bi) => {
+          if (Math.abs(b.x - e.x) < e.w / 2 + 4 && Math.abs(b.y - e.y) < e.h / 2 + 6) {
+            bullets.splice(bi, 1);
+            e.hp--;
+            if (e.hp <= 0) {
+              spawnExplosion(e.x, e.y, e.color);
+              playTone(180, 'sawtooth', 0.14, 0.08);
+              score += 10 * combo;
+              combo = Math.min(10, combo + 1);
+              comboTimer = 140;
+              if (Math.random() < 0.14) spawnPowerUp(e.x, e.y);
+              enemies.splice(ei, 1);
+              updateHUD();
+            } else {
+              playTone(300, 'triangle', 0.05, 0.05);
+            }
+          }
+        });
+
+        // Tabrakan dengan pemain
+        if (
+          player.invuln === 0 &&
+          Math.abs(player.x - e.x) < e.w / 2 + 12 &&
+          Math.abs(player.y - e.y) < e.h / 2 + 14
+        ) {
+          enemies.splice(ei, 1);
+          spawnExplosion(e.x, e.y, '#ffffff', 18);
+          if (player.shield) {
+            player.shield = false;
+            playTone(400, 'sine', 0.2, 0.1);
+          } else {
+            lives--;
+            combo = 1;
+            player.invuln = 90;
+            playTone(110, 'sawtooth', 0.35, 0.12);
+            updateHUD();
+            if (lives <= 0) endGame();
+          }
+        }
+
+        if (e.y > canvas.height + e.h) enemies.splice(ei, 1);
+      });
+
+      // Update power-up
+      powerUps.forEach((p, i) => {
+        p.y += p.speed;
+        if (Math.hypot(player.x - p.x, player.y - p.y) < 30) {
+          if (p.type === 'triple') player.tripleShot = 420;
+          else player.shield = true;
+          playTone(880, 'sine', 0.18, 0.09);
+          powerUps.splice(i, 1);
+        } else if (p.y > canvas.height + 20) {
+          powerUps.splice(i, 1);
+        }
+      });
+
+      // Update partikel
+      particles.forEach((pt, i) => {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.03;
+        if (pt.life <= 0) particles.splice(i, 1);
+      });
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Gambar bintang
+      ctx.fillStyle = '#ffffff';
+      stars.forEach(s => {
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      if (!gameRunning) return;
+
+      // Gambar peluru
+      ctx.fillStyle = '#00f3ff';
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#00f3ff';
+      bullets.forEach(b => {
+        ctx.fillRect(b.x - 2.5, b.y - 8, 5, 16);
+      });
+
+      // Gambar musuh
+      enemies.forEach(e => {
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = e.color;
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y + e.h / 2);
+        ctx.lineTo(e.x + e.w / 2, e.y - e.h / 2);
+        ctx.lineTo(e.x - e.w / 2, e.y - e.h / 2);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Gambar power-up
+      powerUps.forEach(p => {
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = p.type === 'triple' ? '#ffe600' : '#00ffaa';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#050510';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.type === 'triple' ? '3x' : 'S', p.x, p.y);
+      });
+
+      // Gambar partikel
+      particles.forEach(pt => {
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+
+      drawPlayer();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function startGame() {
+      resetGame();
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      ui.classList.remove('hidden');
+      gameRunning = true;
+    }
+
+    function endGame() {
+      gameRunning = false;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('penjagaGalaksiHigh', highScore);
+      }
+      finalScoreEl.textContent = score;
+      finalHighScoreEl.textContent = highScore;
+      ui.classList.add('hidden');
+      gameOverScreen.classList.remove('hidden');
+    }
+
+    // Event kontrol
+    window.addEventListener('keydown', e => (keys[e.key] = true));
+    window.addEventListener('keyup', e => (keys[e.key] = false));
+
+    canvas.addEventListener('touchstart', e => {
+      touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
+    });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
+    });
+    canvas.addEventListener('touchend', () => (touchX = null));
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
+    initStars();
+    loop();
+  </script>
+</body>
+</html>
